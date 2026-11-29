@@ -761,6 +761,26 @@ context.globalThis=context;vm.createContext(context);vm.runInContext(code,contex
  assert.equal(api.misfire.profile({...actionOnly,system:{ammo:{type:'gunBullet',misfire:0}}}).base,1);
  assert.equal(api.misfire.inspect(asCustomUse(fieldOnly,{...gunAction,actionType:'mwak'},1)).status,'not-firearm');
 
+ // A firearm with a native misfire field may not use the reload manager.
+ // Its completed native ActionUse still receives its own roll inspection.
+ const unmanagedGun={...weapon,id:'unmanagedGun',uuid:'Actor.a.Item.unmanagedGun',
+  name:'Test sans rechargement',actions:[],flags:{},system:{ammo:{misfire:1}}};
+ const unmanagedAction={id:'unmanaged-shot',name:'Attack',parent:unmanagedGun,
+  actionType:'rwak',hasAttack:true,ammo:{cost:0}};
+ const unmanagedUse=new ActionUse(unmanagedAction,1,unmanagedGun);
+ unmanagedUse.generateChatAttacks=async function(){
+  events.callAll('pf1AttackRoll',unmanagedAction,{total:13,
+   dice:[{faces:20,results:[{result:1,active:true}]}]}, {});
+ };
+ events.callAll('pf1CreateActionUse',unmanagedUse);
+ await unmanagedUse.generateChatAttacks();
+ assert.equal(api.lastDiagnostic().managed,false);
+ events.callAll('pf1PostActionUse',unmanagedUse,null);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(unmanagedGun.system.broken,true);
+ assert.equal(unmanagedGun.flags.misfire,true);
+ assert.equal(api.misfire.lastDiagnostic().weapon,'Test sans rechargement');
+ assert.equal(api.misfire.lastDiagnostic().misfires[0].natural,1);
  const asRoll=natural=>({
   total:natural+12,dice:[{faces:20,results:[{result:natural,active:true}]}]
  });

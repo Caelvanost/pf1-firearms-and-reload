@@ -2,6 +2,7 @@
 
 - Recognize native firearm metadata, firearm ammunition (`gunBullet` / `dragoonBullet`) including reload state, or a positive dedicated misfire value, regardless of display name.
 - Read native weapon ammunition and action misfire fields; explicit module threshold retains precedence. Structural firearm evidence defaults to natural 1 when no positive threshold is configured. Ordinary arrows, bolts and sling bullets do not qualify on their own.
+- Track verified natural dice by native ActionUse, including firearm attacks not managed by the chamber engine; ambiguous concurrent uses fail closed.
 - Regression cases cover the custom Test weapon, independent native criteria and natural d20 boundaries. Existing chamber, broken and explosion behavior is unchanged.
 
 ## 0.5.5 — Custom firearm misfire recognition and persistent chat notices

@@ -587,6 +587,7 @@ function rlDeny(use,result){
  */
 const RL_MISFIRE_SEEN=new WeakSet();
 const RL_MISFIRE_ROLLS=new Map();
+const RL_MISFIRE_USE_ROLLS=new WeakMap(),RL_MISFIRE_ACTIVE=new Map();
 let RL_MISFIRE_LAST=null;
 // Firearm identity can be established independently by native category,
 // specific ammunition, or a positive dedicated misfire field.
@@ -671,7 +672,7 @@ function rlNaturalD20(roll){
 function rlMisfireRolls(use){
  // PF1's pf1AttackRoll hook supplies the evaluated d20 at roll time,
  // independent of chat-card layout. Collect all attacks for this firing.
- const tracked=RL_MISFIRE_ROLLS.get(use?.item?.uuid);
+ const tracked=RL_MISFIRE_USE_ROLLS.get(use)??RL_MISFIRE_ROLLS.get(use?.item?.uuid);
  if(Array.isArray(tracked)&&tracked.length){
   // A single unrecognizable roll must fail closed: no partial conclusions.
   return tracked.slice();
@@ -683,7 +684,7 @@ function rlMisfireRolls(use){
    entry?.attack?.roll,entry?.attackRoll,entry?.attack?.attackRoll,
    entry?.roll,entry?.attack?.rolls?.[0]
   ].filter(Boolean);
-  const naturals=candidates.map(rlNaturalD20).filter(x=>x!==null);
+  const naturals=[...new Set(candidates)].map(rlNaturalD20).filter(x=>x!==null);
   return naturals.length===1?naturals[0]:null;
  });
 }
@@ -729,8 +730,20 @@ function rlOnNativeAttackRoll(action,roll){
  const item=action?.parent?.type==='weapon'?action.parent:
   (action?.item?.type==='weapon'?action.item:null);
  const id=item?.uuid;
- if(!id||!RL_FIRING.has(id))return;
- if(!rlMisfireProfile(item,action)?.supported)return;
+ if(!id)return;
+ const active=RL_MISFIRE_ACTIVE.get(id);
+ if(active?.size){
+  const matches=[...active].filter(use=>use.action===action||
+   (action?.id&&use.action?.id===action.id));
+  if(matches.length===1){
+   RL_MISFIRE_USE_ROLLS.get(matches[0]).push(rlNaturalD20(roll));
+  }else if(matches.length>1){
+   // Concurrent indistinguishable actions must never share a die result.
+   for(const use of matches)RL_MISFIRE_USE_ROLLS.get(use).push(null);
+  }
+  return;
+ }
+ if(!RL_FIRING.has(id)||!rlMisfireProfile(item,action)?.supported)return;
  const result=rlNaturalD20(roll);
  const existing=RL_MISFIRE_ROLLS.get(id)??[];
  existing.push(result);
@@ -1548,12 +1561,27 @@ function rlInstall(){
     RL_MISFIRE_ROLLS.delete(this.item.uuid);
     RL_FIRING.add(this.item.uuid);
    }
+   const track=!!this.item?.uuid&&this.action?.hasAttack===true&&
+    this.action?.actionType==='rwak'&&rlOwner(this.actor)&&
+    !!rlMisfireProfile(this.item,this.action)?.supported;
+   if(track){
+    RL_MISFIRE_USE_ROLLS.set(this,[]);
+    const active=RL_MISFIRE_ACTIVE.get(this.item.uuid)??new Set();
+    active.add(this);RL_MISFIRE_ACTIVE.set(this.item.uuid,active);
+   }
    try{return await original.apply(this,args)}
    catch(error){
+    RL_MISFIRE_USE_ROLLS.delete(this);
     RL_SHOTS.delete(this);
     RL_FIRING.delete(this.item?.uuid);
     RL_MISFIRE_ROLLS.delete(this.item?.uuid);
     throw error;
+   }finally{
+    if(track){
+     const active=RL_MISFIRE_ACTIVE.get(this.item.uuid);
+     active?.delete(this);
+     if(!active?.size)RL_MISFIRE_ACTIVE.delete(this.item.uuid);
+    }
    }
   };
   guarded.pf1frReloadWrapped=true;
@@ -1599,9 +1627,9 @@ function rlInstall(){
    })();
    return;
   }
-  if(use?.item?.type==='weapon'&&RL_SHOTS.has(use)){
-   void rlTrackMisfire(use);
-   void rlCommitShot(use);
+  if(use?.item?.type==='weapon'){
+   if(RL_SHOTS.has(use)||RL_MISFIRE_USE_ROLLS.has(use))void rlTrackMisfire(use);
+   if(RL_SHOTS.has(use))void rlCommitShot(use);
   }
  });;
 }

@@ -167,3 +167,5 @@ Custom-named PF1 firearms can be identified through native firearm metadata or t
 ## 0.5.6 — Native misfire recognition
 
 Native firearm metadata, `gunBullet` / `dragoonBullet` ammunition (including saved chamber configuration), or a positive native misfire field each identify a firearm for misfire detection regardless of display name. The dedicated native weapon/action fields or existing override determine the threshold, with a natural 1 fallback for structurally recognized firearms without a positive threshold. A GM may set `firearmCategory: other` to exclude a special weapon; `advanced` distinguishes advanced firearms from the existing early default.
+
+Verified native ranged firearm uses are inspected even without a configured reload state; no extra ammunition is consumed by this inspection.
