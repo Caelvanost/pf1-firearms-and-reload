@@ -1,5 +1,7 @@
 # PF1 Firearms & Reload
 
+La configuration manuelle du chargement permet de saisir la capacité même si le nom ou la description de l'arme ne permettent pas de la déduire. Le type de munition natif doit être renseigné ; une action de tir compatible et les munitions nécessaires restent indispensables pour utiliser l'arme normalement. Depuis 0.5.3, `system.ammo.capacity` est lu s'il est disponible et valide.
+
 Development extraction of the **tested PF1 Automation Engine v1.24.5 reload core** for Foundry VTT 13.351 / Pathfinder 1e 11.11.
 
 > **Development preview — do not install on a production world yet.** No release ZIP is published. The legacy PF1AE reload engine has **not yet** been removed. If old PF1AE is active and still loads its own reload core, the standalone engine refuses to register duplicate reload hooks; use the paired PF1AE adapter branch.

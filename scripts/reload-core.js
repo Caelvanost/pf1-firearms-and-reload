@@ -979,8 +979,9 @@ async function rlCommitShot(use){
   RL_MISFIRE_ROLLS.delete(weapon?.uuid);
  }
 }
-// Automatic but conservative PF1 weapon inference. Capacity is generally
-// printed in the compendium description, not in a universal WeaponModel field.
+// Automatic inference uses structured native weapon data when available.
+// Description and recognized weapon names remain legacy fallbacks.
+// Manual configuration does not require successful automatic initialization.
 const rlItems=actor=>[...(actor?.items?.contents??actor?.items?.values?.()??actor?.items??[])];
 const rlAttackActions=weapon=>[...(weapon?.actions?.contents??weapon?.actions?.values?.()??weapon?.actions??[])].filter(action=>
   action?.actionType==='rwak'&&action?.hasAttack===true&&action?.ammo?.type&&
@@ -990,10 +991,13 @@ const rlPlain=html=>String(html??'').replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#1
 function rlInfer(weapon){
  if(weapon?.type!=='weapon'||!rlActor(weapon))return {ok:false,reason:'not a weapon'};
  const actions=rlAttackActions(weapon);
- if(!actions.length)return {ok:false,reason:'no native ranged ammunition action'};
  const types=[...new Set(actions.map(a=>a.ammo.type))];
- if(types.length!==1)return {ok:false,reason:'ambiguous native ammunition types'};
- const ammoType=types[0];
+ if(types.length>1)return {ok:false,reason:'ambiguous native ammunition types'};
+ const nativeType=weapon.system?.ammo?.type;
+ const ammoType=types[0]??(typeof nativeType==='string'&&nativeType?nativeType:null);
+ if(!ammoType)return {ok:false,reason:'no native ammunition type'};
+ // Keep the type for manual setup even if no valid attack has been added.
+ // Automatic initialization still needs a native ranged ammo action.
  const name=String(weapon.name??'').toLowerCase();
  const descriptions=[
   weapon.system?.description?.value,weapon.system?.description?.unidentified,
@@ -1001,8 +1005,10 @@ function rlInfer(weapon){
   weapon.system?.source?.text
  ].map(rlPlain).join(' ');
  const capMatch=descriptions.match(/(?:capacity|capacite|capacité)\s*:?\s*(\d{1,3})\b/i);
- let capacity=capMatch?Number(capMatch[1]):null;
- let source=capMatch?'description':null;
+ const nativeCapacity=weapon.system?.ammo?.capacity;
+ const hasNativeCapacity=Number.isSafeInteger(nativeCapacity)&&nativeCapacity>=1&&nativeCapacity<=100;
+ let capacity=hasNativeCapacity?nativeCapacity:capMatch?Number(capMatch[1]):null;
+ let source=hasNativeCapacity?'native ammunition capacity':capMatch?'description':null;
  if(!capacity){
   if(/double[-\s]barrel(?:ed)?\s+(?:pistol|musket)|(?:pistolet|mousquet)\s+(?:à\s+)?double\s+canon/i.test(name)){
    capacity=2;source='recognized double-barrel weapon';
@@ -1011,18 +1017,20 @@ function rlInfer(weapon){
    capacity=1;source='recognized single-load weapon';
   }
  }
- if(!Number.isSafeInteger(capacity)||capacity<1||capacity>100)
-  return {ok:false,reason:'capacity not structurally available; requires explicit GM override'};
+ const kind=/arbalète lourde|arbalete lourde|heavy crossbow|mousquet|musket/i.test(name)?'full':
+  /arbalète légère|arbalete legere|light crossbow|hand crossbow|arbalète de poing/i.test(name)?'move':
+  'standard';
+ const partial={ammoType,capacity:Number.isSafeInteger(capacity)&&capacity>=1&&capacity<=100?capacity:null,base:kind,source};
+ if(!actions.length)return {ok:false,...partial,reason:'no native ranged ammunition action'};
+ if(partial.capacity===null)
+  return {ok:false,...partial,reason:'capacity not structurally available; requires explicit GM override'};
  const actor=rlActor(weapon);
  const candidates=rlItems(actor).filter(item=>!item.inContainer&&
    rlIsWeaponAmmo(weapon,item,ammoType));
  const defaultId=weapon.system?.ammo?.default;
  const ammo=candidates.find(x=>x.id===defaultId)??candidates[0];
- if(!ammo)return {ok:false,capacity,ammoType,reason:'no matching native PF1 ammunition Item'};
- const kind=/arbalète lourde|arbalete lourde|heavy crossbow|mousquet|musket/i.test(name)?'full':
-  /arbalète légère|arbalete legere|light crossbow|hand crossbow|arbalète de poing/i.test(name)?'move':
-  'standard';
- return {ok:true,capacity,ammoType,ammoId:ammo.id,base:kind,source};
+ if(!ammo)return {ok:false,...partial,reason:'no matching native PF1 ammunition Item'};
+ return {ok:true,...partial,ammoId:ammo.id};
 }
 // Conservative automatic action creation: do not guess specialist weapons
 // (repeating crossbows, pepperboxes, advanced firearms or unusual magazines).
@@ -1118,7 +1126,8 @@ function rlSheetWidget(sheet,html){
  if(!rlAllowed())return;
  const weapon=sheet?.document??sheet?.item??sheet?.object;
  if(weapon?.type!=='weapon'||!rlActor(weapon)||!rlOwner(rlActor(weapon)))return;
- if(!rlAttackActions(weapon).length&&!rlState(weapon))return;
+ if(!rlAttackActions(weapon).length&&!rlState(weapon)&&
+    !(typeof weapon.system?.ammo?.type==='string'&&weapon.system.ammo.type))return;
  const root=html?.[0]??html??sheet?.element?.[0]??sheet?.element;
  if(!root?.querySelector)return;
  const sidebar=root.matches?.('.sidebar')?root:root.querySelector('.sidebar');
@@ -1171,8 +1180,10 @@ function rlSheetWidget(sheet,html){
     html.querySelector?.('[name="capacity"]')?.value)
   });
   if(chosen==null)return;
+  // The dialog supplies capacity explicitly. Automatic inference can
+  // fail on capacity or inventory without invalidating the known type.
   const ammoType=current?.ammoType??guess.ammoType;
-  if(!ammoType)throw Error(rlL('AutoUnavailable'));
+  if(!ammoType)throw Error(rlL('AutoUnavailable')+': '+(guess.reason??''));
   await rlConfigure(weapon,{capacity:chosen,ammoType,
    base:current?.base??guess.base??'standard',actionCosts:current?.actionCosts??{}});
  });

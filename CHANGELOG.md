@@ -193,6 +193,14 @@
 - Fail visibly and safely when an active legacy PF1AE still owns reload hooks.
 # Changelog
 
+## 0.5.3 — Configuration manuelle du chargement
+
+- Corrige le signalement « Capacité ou type de munition introuvable automatiquement » sur une arme au nom personnalisé. La détection conserve le type natif connu même si la capacité ne peut pas être déduite automatiquement ; la capacité saisie par le MJ suffit à la configuration manuelle.
+- Lit en priorité `system.ammo.capacity` si le modèle expose un entier valide ; conserve les anciens replis description/nom. Le champ exact de capacité du modèle PF1 11.11 reste à vérifier en jeu.
+- Configuration possible avant création d'une action de tir si l'objet possède un type de munition natif. L'initialisation automatique exige toujours une action compatible et une munition en inventaire ; aucune chambre n'est chargée automatiquement. Les types d'action ambigus ne sont pas devinés.
+- Tests de régression sur nom personnalisé, absence de capacité, capacité native simulée, absence d'action et ambiguïté. Aucune modification du moteur de dégâts ou des règles de consommation.
+
+
 ## 0.1.0-dev.0 (unreleased)
 
 - Initialized standalone Foundry manifest for v13.351 and PF1 11.11.

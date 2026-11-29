@@ -353,6 +353,39 @@ context.globalThis=context;vm.createContext(context);vm.runInContext(code,contex
  assert.equal(vm.runInContext('rlItems(actor).filter(x=>x.type==="ammo")',context).length,1,
    'generic loot is not native ammunition');
  actor.items.delete('loot');
+ // A custom named weapon needs no capacity text or recognized name
+ // when the GM explicitly configures loading. Keep the known ammo type
+ // even on failed auto inference, and prefer real native capacity.
+ const savedName=weapon.name,savedDescription=weapon.system.description,savedAmmo={...weapon.system.ammo};
+ weapon.name='Test';weapon.system.description={value:''};
+ weapon.system.ammo.type='gunBullet';
+ delete weapon.system.ammo.capacity;
+ let customGuess=api.infer(weapon);
+ assert.equal(customGuess.ok,false);
+ assert.equal(customGuess.ammoType,'gunBullet','manual configuration must retain ammo type');
+ assert.equal(customGuess.capacity,null);
+ let configuredCustom=await api.configure(weapon,{capacity:1,ammoType:customGuess.ammoType,base:customGuess.base});
+ assert.equal(configuredCustom.capacity,1);assert.equal(configuredCustom.ammoType,'gunBullet');
+ assert.equal(configuredCustom.slots.length,0);
+ weapon.flags={};
+ weapon.system.ammo.capacity=1;
+ assert.equal(api.infer(weapon).ok,true);
+ assert.equal(api.infer(weapon).capacity,1);
+ assert.equal(api.infer(weapon).source,'native ammunition capacity');
+ weapon.system.description={value:'Capacity 5'};
+ assert.equal(api.infer(weapon).capacity,1,'native field beats description');
+ const savedActions=weapon.actions.splice(0);
+ customGuess=api.infer(weapon);
+ assert.equal(customGuess.ok,false,'no automatic setup without an attack');
+ assert.equal(customGuess.ammoType,'gunBullet','manual setup may precede action creation');
+ await assert.rejects(()=>api.initialize(weapon),/no native ranged ammunition action/);
+ configuredCustom=await api.configure(weapon,{capacity:1,ammoType:customGuess.ammoType});
+ assert.equal(configuredCustom.slots.length,0);
+ weapon.flags={};weapon.actions.push(...savedActions);
+ weapon.actions.push({...simple,id:'otherAmmo',ammo:{type:'arrow',cost:1}});
+ assert.equal(api.infer(weapon).ammoType,undefined,'ambiguous action types not guessed');
+ weapon.actions.pop();
+ weapon.name=savedName;weapon.system.description=savedDescription;weapon.system.ammo=savedAmmo;
  // First use of a recognized but never reloaded pistol must be refused.
  weapon.name='Pistolet à double canon';
  await new ActionUse(simple,1).process();
