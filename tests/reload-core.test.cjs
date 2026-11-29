@@ -715,6 +715,33 @@ context.globalThis=context;vm.createContext(context);vm.runInContext(code,contex
   ...weapon.system,description:{value:'Misfire 1–2 (5 ft.); Capacity 2'}}};
  assert.equal(api.misfire.profile(firearm).base,2);
  assert.equal(api.misfire.profile(firearm).category,'early');
+ // Custom weapon names are valid when a confirmed native firearm profile
+ // or an explicit PF1FR firearm category exists.
+ const custom={...firearm,name:'Prototype X-01',flags:{
+  ...weapon.flags,firearmCategory:'early'
+ },system:{...firearm.system,description:{value:'Long feu de 1. Capacity 2'}}};
+ assert.equal(api.misfire.profile(custom).base,1);
+ assert.equal(api.misfire.profile(custom).source,'description');
+ assert.equal(api.misfire.profile(custom).category,'early');
+ assert.equal(api.misfire.inspect({item:custom,action:{
+  id:'shot',actionType:'rwak',hasAttack:true},
+  shared:{chatAttacks:[{attack:{roll:{dice:[{faces:20,results:[{result:1}]}]}}}]}
+ }).status,'misfire');
+ custom.flags.misfireRange=1;
+ custom.system.description={value:'Weapon custom description without long feu text'};
+ assert.equal(api.misfire.profile(custom).source,'module-flag');
+ assert.equal(api.misfire.profile(custom).base,1);
+ custom.flags.firearmCategory='advanced';
+ assert.equal(api.misfire.profile(custom).category,'advanced');
+ delete custom.flags.misfireRange;
+ delete custom.flags.firearmCategory;
+ custom.system.weaponType='firearm';
+ custom.system.misfireRange=1;
+ assert.equal(api.misfire.profile(custom).base,1,'native firearm metadata must work with a custom label');
+ const bow={...custom,name:'Arc expérimental',
+  system:{...custom.system,weaponType:'bow'}};
+ assert.equal(api.misfire.profile(bow),null,'a nonfirearm with a misfire-like field must stay outside the firearm engine');
+
  const asRoll=natural=>({
   total:natural+12,dice:[{faces:20,results:[{result:natural,active:true}]}]
  });
@@ -733,7 +760,13 @@ context.globalThis=context;vm.createContext(context);vm.runInContext(code,contex
  weapon.system.description={value:'Misfire 1–2 (5 ft.); Capacity 2'};
  const first={item:weapon,actor,action:{id:'shot',actionType:'rwak',hasAttack:true},
   shared:{chatAttacks:[{attack:{roll:{dice:[{faces:20,results:[{result:1}]}]}}}]}};
+ const chatCountBeforeMisfire=count.messages;
  await vm.runInContext('rlTrackMisfire',context)(first);
+ assert.equal(count.messages,chatCountBeforeMisfire+1,
+  'a confirmed first misfire creates one persistent chat message');
+ assert.match(createdMessages.at(-1).content,/Long feu/);
+ assert.match(createdMessages.at(-1).content,/Pistolet à double canon/);
+ assert.match(createdMessages.at(-1).content,/jet 1 : 1/);
  assert.equal(weapon.system.broken,true,'first confirmed misfire sets PF1 native broken condition');
  assert.equal(weapon.getFlag('pf1-firearms-and-reload','misfire'),true,
   'first confirmed misfire stores its origin on weapon Item');
