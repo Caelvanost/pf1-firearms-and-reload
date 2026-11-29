@@ -921,16 +921,29 @@ async function rlAnnounceExplosion(weapon,result,use){
 async function rlAnnounceMisfire(weapon,result,use,{alreadyBroken=false,brokenApplied=false}={}){
  if(typeof globalThis.ChatMessage?.create!=='function')return;
  const esc=globalThis.foundry?.utils?.escapeHTML??(x=>String(x));
+ const loc=(key,data={},fallback='')=>{
+  const id='PF1FR.Misfire.'+key;
+  const text=Object.keys(data).length?
+   game.i18n?.format?.(id,data):game.i18n?.localize?.(id);
+  if(text&&text!==id)return text;
+  return fallback.replace(/\{(\w+)\}/g,(_,name)=>data[name]??'');
+ };
  const shots=(result.misfires??[]).filter(x=>x.misfire);
- const dice=shots.map(x=>'jet '+(x.index+1)+' : '+x.natural+
-  ' (seuil '+x.threshold+')').join(' ; ');
- const state=brokenApplied?'L’arme est désormais brisée.':
-  alreadyBroken?'L’arme était déjà brisée.':'Vérifiez l’état de l’arme.';
+ const dice=shots.map(x=>loc('Roll',{
+  index:x.index+1,natural:x.natural,threshold:x.threshold
+ },'Jet {index} : {natural} (seuil {threshold})')).join(' ; ');
+ const state=brokenApplied?
+  loc('Broken',{},'L’arme est désormais brisée.'):
+  alreadyBroken?loc('AlreadyBroken',{},'L’arme était déjà brisée.'):
+  loc('Review',{},'Vérifiez l’état de l’arme.');
+ const title=loc('Title',{weapon:weapon.name},'Long feu — {weapon}');
+ const footer=loc('Footer',{},
+  'La réparation et les effets spécifiques restent soumis aux règles PF1.');
  const content='<section class="pf1fr-misfire-card">'+
-  '<h3>Long feu — '+esc(weapon.name)+'</h3>'+
+  '<h3>'+esc(title)+'</h3>'+
   '<p><strong>'+esc(dice)+'</strong></p>'+
   '<p>'+esc(state)+'</p>'+
-  '<p><small>La réparation et les effets spécifiques restent soumis aux règles PF1.</small></p>'+
+  '<p><small>'+esc(footer)+'</small></p>'+
   '</section>';
  try{
   await ChatMessage.create({
