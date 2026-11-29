@@ -193,6 +193,12 @@
 - Fail visibly and safely when an active legacy PF1AE still owns reload hooks.
 # Changelog
 
+## 0.5.4 — Correction de la suite de régression
+
+- Isole les nouveaux scénarios de configuration manuelle dans leur propre portée lexicale pour éviter la collision de déclaration `savedName` avec un scénario historique. La v0.5.3 n'a pas été publiée en raison de cette erreur de syntaxe des tests.
+- Aucun changement fonctionnel par rapport au correctif de chargement 0.5.3. Relance la validation et la publication via le manifeste actualisé.
+
+
 ## 0.5.3 — Configuration manuelle du chargement
 
 - Corrige le signalement « Capacité ou type de munition introuvable automatiquement » sur une arme au nom personnalisé. La détection conserve le type natif connu même si la capacité ne peut pas être déduite automatiquement ; la capacité saisie par le MJ suffit à la configuration manuelle.

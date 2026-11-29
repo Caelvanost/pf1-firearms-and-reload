@@ -356,6 +356,7 @@ context.globalThis=context;vm.createContext(context);vm.runInContext(code,contex
  // A custom named weapon needs no capacity text or recognized name
  // when the GM explicitly configures loading. Keep the known ammo type
  // even on failed auto inference, and prefer real native capacity.
+ {
  const savedName=weapon.name,savedDescription=weapon.system.description,savedAmmo={...weapon.system.ammo};
  weapon.name='Test';weapon.system.description={value:''};
  weapon.system.ammo.type='gunBullet';
@@ -386,6 +387,7 @@ context.globalThis=context;vm.createContext(context);vm.runInContext(code,contex
  assert.equal(api.infer(weapon).ammoType,undefined,'ambiguous action types not guessed');
  weapon.actions.pop();
  weapon.name=savedName;weapon.system.description=savedDescription;weapon.system.ammo=savedAmmo;
+ }
  // First use of a recognized but never reloaded pistol must be refused.
  weapon.name='Pistolet à double canon';
  await new ActionUse(simple,1).process();
