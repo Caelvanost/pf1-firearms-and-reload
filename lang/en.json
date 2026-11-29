@@ -61,6 +61,14 @@
       "NoCancel": "Native action could not be cancelled at this stage.",
       "Permission": "You do not have the required permissions.",
       "Missing": "Missing or incompatible ammunition."
+    },
+    "Misfire": {
+      "Title": "Misfire — {weapon}",
+      "Roll": "Attack {index}: {natural} (threshold {threshold})",
+      "Broken": "The weapon is now broken.",
+      "AlreadyBroken": "The weapon was already broken.",
+      "Review": "Check the weapon's condition.",
+      "Footer": "Repair and other effects follow the PF1 rules."
     }
   }
 }
