@@ -1,3 +1,10 @@
+## 0.5.5 — Custom firearm misfire recognition and persistent chat notices
+
+- Recognize custom-named firearms from PF1 native firearm metadata or the existing PF1FR `firearmCategory` flag (`early` or `advanced`) without requiring “pistolet” in the name.
+- Recognize textual thresholds such as `Long feu de 1`, `Long feu : 1`, `Misfire 1–2`, and an optional per-weapon `flags.pf1-firearms-and-reload.misfireRange` numeric override (1–10). When there is no verified threshold, remain unconfigured rather than guessing.
+- Publish localized, persistent chat cards for confirmed non-explosive misfires, with weapon name, natural d20, misfire threshold, and broken status. Keep the existing explosion damage/reflex chat card; remove transient toast announcements for incidents.
+- Regression tests cover custom weapon names, native metadata, explicit threshold flags, non-firearm exclusion, first misfire chat, and existing explosions.
+
 ## 0.5.2 — Native Reload null.ammo crash fix
 
 - Fix a PF1 11.11 crash when choosing a native non-attack Reload action from the ActionSelector: `ActionUse.generateChatAttacks()` could encounter an ammo-marked attack entry without a corresponding ChatAttack and attempt to access `null.ammo`.

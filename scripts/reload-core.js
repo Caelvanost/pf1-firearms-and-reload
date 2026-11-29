@@ -591,27 +591,45 @@ let RL_MISFIRE_LAST=null;
 function rlMisfireProfile(weapon){
  if(weapon?.type!=='weapon')return null;
  const name=String(weapon.name??'').toLowerCase();
- if(!/(?:pistolet|pistol|mousquet|musket|tromblon|blunderbuss|arquebuse|arquebus|revolver|rifle|fusil|shotgun)/i.test(name))
-  return null;
- const source=[
-  weapon.system?.description?.value,
-  weapon.system?.description?.unidentified,
-  weapon.system?.description?.summary,
-  weapon.system?.source?.text
+ const sys=weapon.system??{};
+ const categoryFlag=String(weapon.getFlag?.(RL_NS,'firearmCategory')??'').toLowerCase();
+ const nativeFields=[
+  sys.weaponType,sys.weaponSubtype,sys.weaponCategory,sys.firearmCategory,
+  sys.firearmType,sys.weaponData?.firearmCategory,sys.weaponData?.firearmType
+ ].map(x=>String(x??'').toLowerCase());
+ const flagged=categoryFlag==='early'||categoryFlag==='advanced';
+ const native=nativeFields.some(x=>/^(?:firearm|firearms|gun|guns|early|advanced|primitive|primitif|evolved|evoluee|évoluée)$/.test(x))||
+  sys.properties?.firearm===true||sys.properties?.firearm?.value===true||
+  sys.properties?.gun===true||sys.properties?.gun?.value===true;
+ const named=/(?:pistolet|pistol|mousquet|musket|tromblon|blunderbuss|arquebuse|arquebus|revolver|rifle|fusil|shotgun)/i.test(name);
+ const explicit=weapon.getFlag?.(RL_NS,'misfireRange');
+ const nativeMisfire=sys.misfire?.value??sys.misfireRange?.value??
+  sys.misfireRange??sys.misfire;
+ const description=[
+  sys.description?.value,sys.description?.unidentified,
+  sys.description?.summary,sys.source?.text
  ].map(rlPlain).join(' ');
- // Standard compendium format: Misfire 1–2 (5 ft.) or Long feu 1–2 (1,5 m).
- const match=source.match(/(?:misfire|long[ -]?feu|enrayement)\s*:?\s*(1)(?:\s*[-–—]\s*(\d))?/i);
- if(!match)return {supported:true,known:false,reason:'no explicit misfire range in firearm description'};
- const low=Number(match[1]),high=Number(match[2]??match[1]);
- if(low!==1||high<1||high>10)
-  return {supported:true,known:false,reason:'invalid misfire range'};
- const advanced=/(?:revolver|rifle|shotgun|fusil à pompe)/i.test(name);
- const radiusMatch=source.match(/(?:misfire|long[ -]?feu|enrayement)\s*:?\s*1(?:\s*[-–—]\s*\d)?\s*\(\s*(\d+(?:[.,]\d+)?)\s*(ft\.?|feet|m|meters?|mètres?)\s*\)/i);
+ // Supports "Misfire 1–2", "Long feu : 1", "long feu de 1".
+ const match=description.match(/(?:misfire|long[ -]?feu|enrayement)\s*(?::|de)?\s*1(?:\s*[-–—]\s*(\d{1,2}))?/i);
+ const parsed=match?Number(match[1]??1):null;
+ const number=Number(explicit??nativeMisfire??parsed);
+ const hasExplicit=explicit!==undefined&&explicit!==null&&explicit!=='';
+ const hasNative=nativeMisfire!==undefined&&nativeMisfire!==null&&nativeMisfire!=='';
+ // An explicitly configured range is evidence of a firearm only if
+ // classification or name also confirms it. Never intercept generic weapons.
+ if(!flagged&&!native&&!named)return null;
+ if(!Number.isSafeInteger(number)||number<1||number>10)
+  return {supported:true,known:false,reason:'misfire threshold missing or invalid; set misfireRange flag (1–10)'};
+ const advanced=categoryFlag==='advanced'||
+  (!flagged&&nativeFields.some(x=>/^(?:advanced|evolved|evoluee|évoluée)$/.test(x)))||
+  (!flagged&&!nativeFields.some(x=>/^(?:early|primitive|primitif)$/.test(x))&&
+   /(?:revolver|rifle|shotgun|fusil à pompe)/i.test(name));
+ const radiusMatch=description.match(/(?:misfire|long[ -]?feu|enrayement)\s*(?::|de)?\s*1(?:\s*[-–—]\s*\d+)?\s*\(\s*(\d+(?:[.,]\d+)?)\s*(ft\.?|feet|m|meters?|mètres?)\s*\)/i);
  const radius=radiusMatch?Number(radiusMatch[1].replace(',','.')):null;
- const unit=radiusMatch?.[2]?.toLowerCase().startsWith('f')?'ft':
-  radiusMatch?'m':null;
- return {supported:true,known:true,base:high,category:advanced?'advanced':'early',
-  burstRadius:radius,burstUnit:unit,source:'description'};
+ const unit=radiusMatch?.[2]?.toLowerCase().startsWith('f')?'ft':radiusMatch?'m':null;
+ return {supported:true,known:true,base:number,category:advanced?'advanced':'early',
+  burstRadius:radius,burstUnit:unit,
+  source:hasExplicit?'module-flag':hasNative?'native-metadata':'description'};
 }
 function rlNaturalD20(roll){
  if(!roll||typeof roll!=='object')return null;
@@ -900,6 +918,42 @@ async function rlAnnounceExplosion(weapon,result,use){
   });
  }catch(error){console.warn('[PF1FR][Misfire] Explosion chat notice failed',error)}
 }
+async function rlAnnounceMisfire(weapon,result,use,{alreadyBroken=false,brokenApplied=false}={}){
+ if(typeof globalThis.ChatMessage?.create!=='function')return;
+ const esc=globalThis.foundry?.utils?.escapeHTML??(x=>String(x));
+ const loc=(key,data={},fallback='')=>{
+  const id='PF1FR.Misfire.'+key;
+  const text=Object.keys(data).length?
+   game.i18n?.format?.(id,data):game.i18n?.localize?.(id);
+  if(text&&text!==id)return text;
+  return fallback.replace(/\{(\w+)\}/g,(_,name)=>data[name]??'');
+ };
+ const shots=(result.misfires??[]).filter(x=>x.misfire);
+ const dice=shots.map(x=>loc('Roll',{
+  index:x.index+1,natural:x.natural,threshold:x.threshold
+ },'Jet {index} : {natural} (seuil {threshold})')).join(' ; ');
+ const state=brokenApplied?
+  loc('Broken',{},'L’arme est désormais brisée.'):
+  alreadyBroken?loc('AlreadyBroken',{},'L’arme était déjà brisée.'):
+  loc('Review',{},'Vérifiez l’état de l’arme.');
+ const title=loc('Title',{weapon:weapon.name},'Long feu — {weapon}');
+ const footer=loc('Footer',{},
+  'La réparation et les effets spécifiques restent soumis aux règles PF1.');
+ const content='<section class="pf1fr-misfire-card">'+
+  '<h3>'+esc(title)+'</h3>'+
+  '<p><strong>'+esc(dice)+'</strong></p>'+
+  '<p>'+esc(state)+'</p>'+
+  '<p><small>'+esc(footer)+'</small></p>'+
+  '</section>';
+ try{
+  await ChatMessage.create({
+   speaker:ChatMessage.getSpeaker?.({actor:use?.actor??rlActor(weapon)})??{},
+   content
+  });
+ }catch(error){
+  console.warn('[PF1FR][Misfire] Could not publish misfire chat card',error);
+ }
+}
 async function rlTrackMisfire(use){
  if(!rlAllowed()||RL_MISFIRE_SEEN.has(use))return;
  RL_MISFIRE_SEEN.add(use);
@@ -918,6 +972,10 @@ async function rlTrackMisfire(use){
    if(!wasBroken&&!alreadyMarked){
     applied=await rlMarkMisfireBroken(weapon);
    }
+   if(result.status==='misfire')
+    await rlAnnounceMisfire(weapon,result,use,{
+     alreadyBroken:wasBroken||alreadyMarked,brokenApplied:applied
+    });
    if(result.status==='explosion'){
     exploded=await rlMarkExplosion(weapon,{
      use,result,reflexDC:12,burstRadius:result.profile.burstRadius,
@@ -937,12 +995,8 @@ async function rlTrackMisfire(use){
   Hooks.callAll('pf1frMisfireDetected',{use,weapon,...result,
    brokenApplied:applied,alreadyBroken:wasBroken,misfireFlag:rlMisfireFlag(weapon),
    exploded:rlExploded(weapon)});
-  if(exploded)ui.notifications?.error?.(
-   'PF1FR : '+weapon.name+' explose ! Résoudre les dégâts et Réflexes DD 12.');
-  else if(applied)ui.notifications?.warn?.(
-   'PF1FR: Long feu — '+weapon.name+' est brisé (misfire).');
-  else if(wasBroken||alreadyMarked)ui.notifications?.warn?.(
-   'PF1FR: Nouveau long feu sur une arme déjà brisée.');
+  // Permanent chat cards replace the transient toast notices.
+  // An explosion already receives its own native damage/chat card.
  }else if(result.status==='unresolved'){
   console.debug('[PF1FR][Misfire] PF1 natural d20 data not established',RL_MISFIRE_LAST);
  }

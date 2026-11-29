@@ -159,3 +159,7 @@ PF1FR now registers its native PF1 ItemPF.use and ItemAction.use interception wi
 ## v0.5.0 — Public external ammo consumption for PF1 Script Calls
 
 An external ability or feat can now spend a loaded weapon's reserved ammunition through `game.modules.get('pf1-firearms-and-reload').api.reload.canConsumeAmmo(weapon,{count:1})` and `await api.reload.consumeAmmo(weapon,{count:1,reason:'external-script',idempotencyKey:'unique-use'})`. This does **not** call a native weapon attack. Public events and diagnostics expose consumed/refused/reconciliation outcomes; the new `abortExternalUse` helper can request native use cancellation **before** the cancellable PF1 pre-use hook. See [the complete API, safety limitations and Script Call example](docs/EXTERNAL-AMMO-API.md). Transactions spanning two Foundry Item documents are best-effort, not atomic across clients.
+
+## 0.5.5 — Custom firearm misfires and chat cards
+
+Custom-named PF1 firearms can be identified through native firearm metadata or the existing module `firearmCategory` flag; optional `misfireRange` (integer from 1 to 10) allows an explicit threshold where the item description lacks it. Misfire text recognizes both `Long feu de 1` and `Long feu : 1`. Confirmed non-explosive misfires now post persistent French/English chat cards rather than disappearing notifications. Explosions retain the existing damage/Reflex card. No changes to native roll/ammo consumption or reloading.

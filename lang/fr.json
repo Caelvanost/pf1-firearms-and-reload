@@ -61,6 +61,14 @@
       "NoCancel": "L'utilisation native n'a pas pu être annulée à ce stade.",
       "Permission": "Vous n'avez pas les permissions nécessaires.",
       "Missing": "Munition manquante ou incompatible."
+    },
+    "Misfire": {
+      "Title": "Long feu — {weapon}",
+      "Roll": "Jet {index} : {natural} (seuil {threshold})",
+      "Broken": "L’arme est désormais brisée.",
+      "AlreadyBroken": "L’arme était déjà brisée.",
+      "Review": "Vérifiez l’état de l’arme.",
+      "Footer": "La réparation et les effets spécifiques restent soumis aux règles PF1."
     }
   }
 }
