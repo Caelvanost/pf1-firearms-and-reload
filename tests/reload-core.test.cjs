@@ -738,9 +738,28 @@ context.globalThis=context;vm.createContext(context);vm.runInContext(code,contex
  custom.system.weaponType='firearm';
  custom.system.misfireRange=1;
  assert.equal(api.misfire.profile(custom).base,1,'native firearm metadata must work with a custom label');
- const bow={...custom,name:'Arc expérimental',
-  system:{...custom.system,weaponType:'bow'}};
- assert.equal(api.misfire.profile(bow),null,'a nonfirearm with a misfire-like field must stay outside the firearm engine');
+ const fieldOnly={...custom,name:'Test champ natif',actions:[],flags:{},
+  system:{ammo:{misfire:1}}};
+ assert.equal(api.misfire.profile(fieldOnly).base,1);
+ assert.equal(api.misfire.profile(fieldOnly).identification,'misfire-field');
+ const bow={...custom,name:'Arc expérimental',actions:[],flags:{},
+  system:{weaponType:'bow',ammo:{type:'arrow',misfire:0}}};
+ assert.equal(api.misfire.profile(bow),null);
+ assert.equal(api.misfire.profile({...bow,name:'Fronde',system:{ammo:{type:'slingBullet'}}}),null);
+ const testGun={...custom,name:'Test',actions:[],flags:{reloadState:{schema:1,ammoType:'gunBullet',capacity:1,slots:[]}},
+  system:{ammo:{misfire:1},description:{value:''}}};
+ assert.equal(api.misfire.profile(testGun).base,1);
+ assert.equal(api.misfire.profile(testGun).identification,'firearm-ammo');
+ const actionOnly={...bow,name:'Prototype',system:{},actions:[]};
+ const gunAction={id:'shot',actionType:'rwak',hasAttack:true,ammo:{type:'gunBullet',cost:1}};
+ const asCustomUse=(item,action,natural)=>({item,action,shared:{chatAttacks:[{attack:{roll:{dice:[{faces:20,results:[{result:natural,active:true}]}]}}}]}});
+ assert.equal(api.misfire.inspect(asCustomUse(actionOnly,gunAction,1)).status,'misfire');
+ assert.equal(api.misfire.inspect(asCustomUse(actionOnly,gunAction,2)).status,'clear');
+ assert.equal(api.misfire.inspect(asCustomUse(actionOnly,{...gunAction,ammo:{type:'arrow'},misfire:3},3)).status,'misfire');
+ assert.equal(api.misfire.inspect(asCustomUse({...actionOnly,system:{weaponSubtype:'firearms'}},{...gunAction,ammo:{}},1)).status,'misfire');
+ assert.equal(api.misfire.profile({...actionOnly,system:{ammo:{type:'gunBullet',misfire:2}}}).base,2);
+ assert.equal(api.misfire.profile({...actionOnly,system:{ammo:{type:'gunBullet',misfire:0}}}).base,1);
+ assert.equal(api.misfire.inspect(asCustomUse(fieldOnly,{...gunAction,actionType:'mwak'},1)).status,'not-firearm');
 
  const asRoll=natural=>({
   total:natural+12,dice:[{faces:20,results:[{result:natural,active:true}]}]
@@ -925,10 +944,10 @@ context.globalThis=context;vm.createContext(context);vm.runInContext(code,contex
  unresolved.shared.chatAttacks[0].attack.roll={total:2};
  assert.equal(api.misfire.inspect(unresolved).status,'unresolved',
   'attack total must never be mistaken for natural die face');
- const badWeapon={...firearm,system:{description:{value:'Capacity 2'}}};
+ const badWeapon={...firearm,actions:[],flags:{},system:{description:{value:'Capacity 2'}}};
  assert.equal(api.misfire.profile(badWeapon).known,false,
   'unknown misfire threshold cannot silently use a guessed default');
- const crossbow={...firearm,name:'Arbalète légère'};
+ const crossbow={...firearm,name:'Arbalète légère',actions:[],flags:{},system:{ammo:{type:'bolt'},description:{value:''}}};
  assert.equal(api.misfire.inspect({...asMisfireUse(1),item:crossbow}).status,
   'not-firearm','crossbows are never misfire candidates');
  const advanced={...firearm,name:'Revolver'};

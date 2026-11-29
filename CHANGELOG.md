@@ -1,3 +1,9 @@
+## 0.5.6 — Native firearm and ammunition misfire recognition
+
+- Recognize native firearm metadata, firearm ammunition (`gunBullet` / `dragoonBullet`) including reload state, or a positive dedicated misfire value, regardless of display name.
+- Read native weapon ammunition and action misfire fields; explicit module threshold retains precedence. Structural firearm evidence defaults to natural 1 when no positive threshold is configured. Ordinary arrows, bolts and sling bullets do not qualify on their own.
+- Regression cases cover the custom Test weapon, independent native criteria and natural d20 boundaries. Existing chamber, broken and explosion behavior is unchanged.
+
 ## 0.5.5 — Custom firearm misfire recognition and persistent chat notices
 
 - Recognize custom-named firearms from PF1 native firearm metadata or the existing PF1FR `firearmCategory` flag (`early` or `advanced`) without requiring “pistolet” in the name.
