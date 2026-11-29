@@ -163,3 +163,9 @@ An external ability or feat can now spend a loaded weapon's reserved ammunition 
 ## 0.5.5 — Custom firearm misfires and chat cards
 
 Custom-named PF1 firearms can be identified through native firearm metadata or the existing module `firearmCategory` flag; optional `misfireRange` (integer from 1 to 10) allows an explicit threshold where the item description lacks it. Misfire text recognizes both `Long feu de 1` and `Long feu : 1`. Confirmed non-explosive misfires now post persistent French/English chat cards rather than disappearing notifications. Explosions retain the existing damage/Reflex card. No changes to native roll/ammo consumption or reloading.
+
+## 0.5.6 — Native misfire recognition
+
+Native firearm metadata, `gunBullet` / `dragoonBullet` ammunition (including saved chamber configuration), or a positive native misfire field each identify a firearm for misfire detection regardless of display name. The dedicated native weapon/action fields or existing override determine the threshold, with a natural 1 fallback for structurally recognized firearms without a positive threshold. A GM may set `firearmCategory: other` to exclude a special weapon; `advanced` distinguishes advanced firearms from the existing early default.
+
+Verified native ranged firearm uses are inspected even without a configured reload state; no extra ammunition is consumed by this inspection.

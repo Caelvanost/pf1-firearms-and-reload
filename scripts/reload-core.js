@@ -587,39 +587,60 @@ function rlDeny(use,result){
  */
 const RL_MISFIRE_SEEN=new WeakSet();
 const RL_MISFIRE_ROLLS=new Map();
+const RL_MISFIRE_USE_ROLLS=new WeakMap(),RL_MISFIRE_ACTIVE=new Map();
 let RL_MISFIRE_LAST=null;
-function rlMisfireProfile(weapon){
+// Firearm identity can be established independently by native category,
+// specific ammunition, or a positive dedicated misfire field.
+function rlMisfireProfile(weapon,action=null){
  if(weapon?.type!=='weapon')return null;
- const name=String(weapon.name??'').toLowerCase();
  const sys=weapon.system??{};
- const categoryFlag=String(weapon.getFlag?.(RL_NS,'firearmCategory')??'').toLowerCase();
+ const name=String(weapon.name??'').toLowerCase();
+ const token=v=>typeof v==='string'?v.trim().toLowerCase():'';
+ const categoryFlag=token(weapon.getFlag?.(RL_NS,'firearmCategory'));
+ if(categoryFlag==='other')return null;
+ const values=v=>typeof v==='string'?[v]:Array.isArray(v)?v:
+  v?.values instanceof Set?[...v.values]:Array.isArray(v?.values)?v.values:
+  v instanceof Set?[...v]:[];
  const nativeFields=[
-  sys.weaponType,sys.weaponSubtype,sys.weaponCategory,sys.firearmCategory,
-  sys.firearmType,sys.weaponData?.firearmCategory,sys.weaponData?.firearmType
- ].map(x=>String(x??'').toLowerCase());
+  sys.weaponType,sys.weaponSubtype,sys.weaponCategory,sys.category,
+  sys.firearmCategory,sys.firearmType,sys.weaponData?.type,sys.weaponData?.subType,
+  sys.weaponData?.firearmCategory,sys.weaponData?.firearmType,
+  ...values(sys.weaponCategories),...values(sys.categories)
+ ].map(token);
  const flagged=categoryFlag==='early'||categoryFlag==='advanced';
  const native=nativeFields.some(x=>/^(?:firearm|firearms|gun|guns|early|advanced|primitive|primitif|evolved|evoluee|évoluée)$/.test(x))||
-  sys.properties?.firearm===true||sys.properties?.firearm?.value===true||
-  sys.properties?.gun===true||sys.properties?.gun?.value===true;
+  ['firearm','firearms','gun'].some(k=>sys.properties?.[k]===true||sys.properties?.[k]?.value===true);
  const named=/(?:pistolet|pistol|mousquet|musket|tromblon|blunderbuss|arquebuse|arquebus|revolver|rifle|fusil|shotgun)/i.test(name);
- const explicit=weapon.getFlag?.(RL_NS,'misfireRange');
- const nativeMisfire=sys.misfire?.value??sys.misfireRange?.value??
-  sys.misfireRange??sys.misfire;
- const description=[
-  sys.description?.value,sys.description?.unidentified,
-  sys.description?.summary,sys.source?.text
- ].map(rlPlain).join(' ');
- // Supports "Misfire 1–2", "Long feu : 1", "long feu de 1".
+ const ranged=rlActions(weapon).filter(a=>a?.hasAttack===true&&a?.actionType==='rwak');
+ const current=action??(ranged.length===1?ranged[0]:null);
+ const ammoTypes=[current?.ammo?.type,sys.ammo?.type,
+  weapon.getFlag?.(RL_NS,RL_KEY)?.ammoType,
+  ...(!action?ranged.map(a=>a?.ammo?.type):[])];
+ const firearmAmmo=ammoTypes.some(x=>/^(?:gunbullet|dragoonbullet)$/.test(token(x)));
+ const threshold=v=>{
+  if(v&&typeof v==='object')v=v.value;
+  if(typeof v!=='number'&&typeof v!=='string')return null;
+  if(typeof v==='string'&&!/^\s*\d+\s*$/.test(v))return null;
+  const n=Number(v);
+  return Number.isSafeInteger(n)&&n>=1&&n<=20?n:null;
+ };
+ const explicit=threshold(weapon.getFlag?.(RL_NS,'misfireRange'));
+ const weaponBase=[sys.ammo?.misfire,sys.misfireRange,sys.misfire]
+  .map(threshold).find(x=>x!==null)??null;
+ const actionOverride=[current?._source?.misfire,current?._source?.ammo?.misfire,
+  current?.ammo?.misfire].map(threshold).find(x=>x!==null)??null;
+ const actionBase=actionOverride??(weaponBase===null?threshold(current?.misfire):null);
+ const positiveField=weaponBase!==null||actionBase!==null||explicit!==null;
+ const description=[sys.description?.value,sys.description?.unidentified,
+  sys.description?.summary,sys.source?.text].map(rlPlain).join(' ');
  const match=description.match(/(?:misfire|long[ -]?feu|enrayement)\s*(?::|de)?\s*1(?:\s*[-–—]\s*(\d{1,2}))?/i);
- const parsed=match?Number(match[1]??1):null;
- const number=Number(explicit??nativeMisfire??parsed);
- const hasExplicit=explicit!==undefined&&explicit!==null&&explicit!=='';
- const hasNative=nativeMisfire!==undefined&&nativeMisfire!==null&&nativeMisfire!=='';
- // An explicitly configured range is evidence of a firearm only if
- // classification or name also confirms it. Never intercept generic weapons.
- if(!flagged&&!native&&!named)return null;
- if(!Number.isSafeInteger(number)||number<1||number>10)
-  return {supported:true,known:false,reason:'misfire threshold missing or invalid; set misfireRange flag (1–10)'};
+ const parsed=match?threshold(match[1]??1):null;
+ if(!flagged&&!native&&!named&&!firearmAmmo&&!positiveField)return null;
+ const number=explicit??actionBase??weaponBase??parsed;
+ // Structural firearm evidence defaults to natural 1. A legacy name alone
+ // is not enough to invent a missing threshold.
+ const base=number??((flagged||native||firearmAmmo)?1:null);
+ if(base===null)return {supported:true,known:false,reason:'misfire threshold missing or invalid; set misfireRange flag'};
  const advanced=categoryFlag==='advanced'||
   (!flagged&&nativeFields.some(x=>/^(?:advanced|evolved|evoluee|évoluée)$/.test(x)))||
   (!flagged&&!nativeFields.some(x=>/^(?:early|primitive|primitif)$/.test(x))&&
@@ -627,9 +648,12 @@ function rlMisfireProfile(weapon){
  const radiusMatch=description.match(/(?:misfire|long[ -]?feu|enrayement)\s*(?::|de)?\s*1(?:\s*[-–—]\s*\d+)?\s*\(\s*(\d+(?:[.,]\d+)?)\s*(ft\.?|feet|m|meters?|mètres?)\s*\)/i);
  const radius=radiusMatch?Number(radiusMatch[1].replace(',','.')):null;
  const unit=radiusMatch?.[2]?.toLowerCase().startsWith('f')?'ft':radiusMatch?'m':null;
- return {supported:true,known:true,base:number,category:advanced?'advanced':'early',
+ return {supported:true,known:true,base,category:advanced?'advanced':'early',
   burstRadius:radius,burstUnit:unit,
-  source:hasExplicit?'module-flag':hasNative?'native-metadata':'description'};
+  source:explicit!==null?'module-flag':actionBase!==null?'native-action':
+   weaponBase!==null?'native-metadata':parsed!==null?'description':'firearm-default',
+  identification:flagged?'module-category':native?'native-category':
+   firearmAmmo?'firearm-ammo':positiveField?'misfire-field':'name'};
 }
 function rlNaturalD20(roll){
  if(!roll||typeof roll!=='object')return null;
@@ -648,7 +672,7 @@ function rlNaturalD20(roll){
 function rlMisfireRolls(use){
  // PF1's pf1AttackRoll hook supplies the evaluated d20 at roll time,
  // independent of chat-card layout. Collect all attacks for this firing.
- const tracked=RL_MISFIRE_ROLLS.get(use?.item?.uuid);
+ const tracked=RL_MISFIRE_USE_ROLLS.get(use)??RL_MISFIRE_ROLLS.get(use?.item?.uuid);
  if(Array.isArray(tracked)&&tracked.length){
   // A single unrecognizable roll must fail closed: no partial conclusions.
   return tracked.slice();
@@ -660,12 +684,12 @@ function rlMisfireRolls(use){
    entry?.attack?.roll,entry?.attackRoll,entry?.attack?.attackRoll,
    entry?.roll,entry?.attack?.rolls?.[0]
   ].filter(Boolean);
-  const naturals=candidates.map(rlNaturalD20).filter(x=>x!==null);
+  const naturals=[...new Set(candidates)].map(rlNaturalD20).filter(x=>x!==null);
   return naturals.length===1?naturals[0]:null;
  });
 }
 function rlInspectMisfire(use){
- const profile=rlMisfireProfile(use?.item);
+ const profile=rlMisfireProfile(use?.item,use?.action);
  if(!profile?.supported||use?.action?.hasAttack!==true||
     use?.action?.actionType!=='rwak')return {status:'not-firearm'};
  if(!profile.known)return {status:'unconfigured',reason:profile.reason};
@@ -706,8 +730,20 @@ function rlOnNativeAttackRoll(action,roll){
  const item=action?.parent?.type==='weapon'?action.parent:
   (action?.item?.type==='weapon'?action.item:null);
  const id=item?.uuid;
- if(!id||!RL_FIRING.has(id))return;
- if(!rlMisfireProfile(item)?.supported)return;
+ if(!id)return;
+ const active=RL_MISFIRE_ACTIVE.get(id);
+ if(active?.size){
+  const matches=[...active].filter(use=>use.action===action||
+   (action?.id&&use.action?.id===action.id));
+  if(matches.length===1){
+   RL_MISFIRE_USE_ROLLS.get(matches[0]).push(rlNaturalD20(roll));
+  }else if(matches.length>1){
+   // Concurrent indistinguishable actions must never share a die result.
+   for(const use of matches)RL_MISFIRE_USE_ROLLS.get(use).push(null);
+  }
+  return;
+ }
+ if(!RL_FIRING.has(id)||!rlMisfireProfile(item,action)?.supported)return;
  const result=rlNaturalD20(roll);
  const existing=RL_MISFIRE_ROLLS.get(id)??[];
  existing.push(result);
@@ -1525,12 +1561,27 @@ function rlInstall(){
     RL_MISFIRE_ROLLS.delete(this.item.uuid);
     RL_FIRING.add(this.item.uuid);
    }
+   const track=!!this.item?.uuid&&this.action?.hasAttack===true&&
+    this.action?.actionType==='rwak'&&rlOwner(this.actor)&&
+    !!rlMisfireProfile(this.item,this.action)?.supported;
+   if(track){
+    RL_MISFIRE_USE_ROLLS.set(this,[]);
+    const active=RL_MISFIRE_ACTIVE.get(this.item.uuid)??new Set();
+    active.add(this);RL_MISFIRE_ACTIVE.set(this.item.uuid,active);
+   }
    try{return await original.apply(this,args)}
    catch(error){
+    RL_MISFIRE_USE_ROLLS.delete(this);
     RL_SHOTS.delete(this);
     RL_FIRING.delete(this.item?.uuid);
     RL_MISFIRE_ROLLS.delete(this.item?.uuid);
     throw error;
+   }finally{
+    if(track){
+     const active=RL_MISFIRE_ACTIVE.get(this.item.uuid);
+     active?.delete(this);
+     if(!active?.size)RL_MISFIRE_ACTIVE.delete(this.item.uuid);
+    }
    }
   };
   guarded.pf1frReloadWrapped=true;
@@ -1576,9 +1627,9 @@ function rlInstall(){
    })();
    return;
   }
-  if(use?.item?.type==='weapon'&&RL_SHOTS.has(use)){
-   void rlTrackMisfire(use);
-   void rlCommitShot(use);
+  if(use?.item?.type==='weapon'){
+   if(RL_SHOTS.has(use)||RL_MISFIRE_USE_ROLLS.has(use))void rlTrackMisfire(use);
+   if(RL_SHOTS.has(use))void rlCommitShot(use);
   }
  });;
 }
