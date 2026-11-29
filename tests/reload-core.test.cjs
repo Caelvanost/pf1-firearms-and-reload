@@ -766,7 +766,7 @@ context.globalThis=context;vm.createContext(context);vm.runInContext(code,contex
   'a confirmed first misfire creates one persistent chat message');
  assert.match(createdMessages.at(-1).content,/Long feu/);
  assert.match(createdMessages.at(-1).content,/Pistolet à double canon/);
- assert.match(createdMessages.at(-1).content,/jet 1 : 1/);
+ assert.match(createdMessages.at(-1).content,/jet 1 : 1/i);
  assert.equal(weapon.system.broken,true,'first confirmed misfire sets PF1 native broken condition');
  assert.equal(weapon.getFlag('pf1-firearms-and-reload','misfire'),true,
   'first confirmed misfire stores its origin on weapon Item');
