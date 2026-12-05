@@ -1,3 +1,17 @@
+# Changelog
+
+## Non publié — Restructuration documentaire (2026-12-06)
+
+### Ajouts
+- Mémoire persistante versionnée, AGENTS.md, audit initial, architecture, exigences identifiées, ADR, roadmap, statut, problèmes connus, conventions, développement, tests et passation dans docs/.
+- .gitignore pour les sorties locales, caches d'assistants, données Foundry, authentification et secrets.
+
+### Modifications
+- Introduction actuelle du README, archive des notes historiques conservée ; correction du classement des entrées 0.5.4 et 0.5.3 sans réécrire leur contenu.
+- Protocoles de reprise et de fin de session obligatoires ; faits, hypothèses, validations simulées et validations réelles distingués.
+
+Aucun changement de code, manifeste, dépendances, tests, workflows, version distribuée ou ZIP. Les entrées historiques suivantes sont conservées dans leur langue d'origine.
+
 ## 0.5.6 — Native firearm and ammunition misfire recognition
 
 - Recognize native firearm metadata, firearm ammunition (`gunBullet` / `dragoonBullet`) including reload state, or a positive dedicated misfire value, regardless of display name.
@@ -11,6 +25,19 @@
 - Recognize textual thresholds such as `Long feu de 1`, `Long feu : 1`, `Misfire 1–2`, and an optional per-weapon `flags.pf1-firearms-and-reload.misfireRange` numeric override (1–10). When there is no verified threshold, remain unconfigured rather than guessing.
 - Publish localized, persistent chat cards for confirmed non-explosive misfires, with weapon name, natural d20, misfire threshold, and broken status. Keep the existing explosion damage/reflex chat card; remove transient toast announcements for incidents.
 - Regression tests cover custom weapon names, native metadata, explicit threshold flags, non-firearm exclusion, first misfire chat, and existing explosions.
+
+## 0.5.4 — Correction de la suite de régression
+
+- Isole les nouveaux scénarios de configuration manuelle dans leur propre portée lexicale pour éviter la collision de déclaration `savedName` avec un scénario historique. La v0.5.3 n'a pas été publiée en raison de cette erreur de syntaxe des tests.
+- Aucun changement fonctionnel par rapport au correctif de chargement 0.5.3. Relance la validation et la publication via le manifeste actualisé.
+
+
+## 0.5.3 — Configuration manuelle du chargement
+
+- Corrige le signalement « Capacité ou type de munition introuvable automatiquement » sur une arme au nom personnalisé. La détection conserve le type natif connu même si la capacité ne peut pas être déduite automatiquement ; la capacité saisie par le MJ suffit à la configuration manuelle.
+- Lit en priorité `system.ammo.capacity` si le modèle expose un entier valide ; conserve les anciens replis description/nom. Le champ exact de capacité du modèle PF1 11.11 reste à vérifier en jeu.
+- Configuration possible avant création d'une action de tir si l'objet possède un type de munition natif. L'initialisation automatique exige toujours une action compatible et une munition en inventaire ; aucune chambre n'est chargée automatiquement. Les types d'action ambigus ne sont pas devinés.
+- Tests de régression sur nom personnalisé, absence de capacité, capacité native simulée, absence d'action et ambiguïté. Aucune modification du moteur de dégâts ou des règles de consommation.
 
 ## 0.5.2 — Native Reload null.ammo crash fix
 
@@ -205,22 +232,6 @@
 
 - Always-on reload manager: removing the world enable/disable setting and its migration; only Foundry module activation controls operation.
 - Fail visibly and safely when an active legacy PF1AE still owns reload hooks.
-# Changelog
-
-## 0.5.4 — Correction de la suite de régression
-
-- Isole les nouveaux scénarios de configuration manuelle dans leur propre portée lexicale pour éviter la collision de déclaration `savedName` avec un scénario historique. La v0.5.3 n'a pas été publiée en raison de cette erreur de syntaxe des tests.
-- Aucun changement fonctionnel par rapport au correctif de chargement 0.5.3. Relance la validation et la publication via le manifeste actualisé.
-
-
-## 0.5.3 — Configuration manuelle du chargement
-
-- Corrige le signalement « Capacité ou type de munition introuvable automatiquement » sur une arme au nom personnalisé. La détection conserve le type natif connu même si la capacité ne peut pas être déduite automatiquement ; la capacité saisie par le MJ suffit à la configuration manuelle.
-- Lit en priorité `system.ammo.capacity` si le modèle expose un entier valide ; conserve les anciens replis description/nom. Le champ exact de capacité du modèle PF1 11.11 reste à vérifier en jeu.
-- Configuration possible avant création d'une action de tir si l'objet possède un type de munition natif. L'initialisation automatique exige toujours une action compatible et une munition en inventaire ; aucune chambre n'est chargée automatiquement. Les types d'action ambigus ne sont pas devinés.
-- Tests de régression sur nom personnalisé, absence de capacité, capacité native simulée, absence d'action et ambiguïté. Aucune modification du moteur de dégâts ou des règles de consommation.
-
-
 ## 0.1.0-dev.0 (unreleased)
 
 - Initialized standalone Foundry manifest for v13.351 and PF1 11.11.

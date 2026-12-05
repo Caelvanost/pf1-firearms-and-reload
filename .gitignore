@@ -1,0 +1,42 @@
+# Dépendances et sorties locales
+node_modules/
+dist/
+stage/
+coverage/
+.nyc_output/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+# Environnements et secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+.git-credentials
+.netrc
+.ssh/
+.aws/
+auth.json
+secrets.json
+.npmrc
+# Assistants / authentification : seules les connaissances sélectionnées
+# et relues manuellement vont dans docs/, jamais les dossiers bruts.
+.codex/
+.chatgpt/
+.openai/
+.claude/
+# Données et sauvegardes locales Foundry (hors sources du module)
+Data/
+FoundryData/
+worlds/
+backups/
+*.zip
