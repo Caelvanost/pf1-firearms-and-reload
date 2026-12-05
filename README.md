@@ -1,5 +1,40 @@
 # PF1 Firearms & Reload
 
+**Module Pathfinder 1re édition pour Foundry VTT 13 / PF1 11.11 — version distribuée 0.5.6 (expérimentale au 6 décembre 2026).**
+
+PF1FR automatise le chargement par chambre des armes à feu et arbalètes, la consommation native unique des munitions au tir, les longs feux et l'état brisé, les explosions avec cartes de chat, ainsi que la sélection de défense de contact et les exceptions temporaires par attaque avec PF1 Automation Engine (PF1AE) compatible. Il propose également des APIs génériques pour les Script Calls qui doivent dépenser une cartouche sans tirer. Les ressources de classe et la comparaison générique des attaques ne relèvent pas de PF1FR.
+
+## Installation et compatibilité actuelles
+
+- Foundry VTT v13 (manifeste vérifié 13.351), système Pathfinder 1 v11.11 et libWrapper requis. PF1AE est optionnel, mais sa version doit déléguer l'ancien moteur de rechargement lorsqu'il est actif.
+- Dans Foundry, installer le module par l'URL de manifeste : https://raw.githubusercontent.com/Caelvanost/pf1-firearms-and-reload/main/module.json.
+- Release expérimentale [v0.5.6](https://github.com/Caelvanost/pf1-firearms-and-reload/releases/tag/v0.5.6) et [ZIP](https://github.com/Caelvanost/pf1-firearms-and-reload/releases/download/v0.5.6/pf1-firearms-and-reload-v0.5.6.zip). Sauvegarder le monde, tester sur une copie, activer PF1FR et libWrapper. Pas de réglage global supplémentaire.
+- Le GM migre les états PF1AE valides sans écraser ni supprimer les flags historiques. Ne pas activer simultanément les deux moteurs de chargement.
+
+## Utilisation et configuration actuelles
+
+Configurer les munitions natives d'une arme et sa capacité dans le widget de chargement (sous Solidité/Hardness). Le GM peut saisir la capacité si l'inférence échoue ; l'auto-création de l'action Reload cible les armes reconnues, préserve les actions existantes et accepte Recharger. Reload réserve une cartouche, Attack utilise la consommation native de PF1 et PF1FR retire les slots ; aucun débit physique au rechargement. Les armes inhabituelles nécessitent parfois une configuration manuelle.
+
+Le long feu utilise le **d20 naturel**. Depuis v0.5.6, catégorie native, munitions gunBullet/dragoonBullet ou valeur native positive de long feu identifient une arme même au nom personnalisé ; les champs natifs/flags déterminent le seuil. Pour les armes structurellement reconnues sans valeur positive, le défaut actuel est 1. Les incidents confirmés produisent des cartes persistantes. L'état brisé/explosion est géré sans effacer l'Item. Les cartes explosion laissent l'adjudication de zone/sauvegarde au GM. Le correctif de l'arme Test est validé en CI, pas encore confirmé en jeu.
+
+Pour la CA dynamique, laisser Contact natif décoché, PF1AE en auto ; consulter les guides dédiés. Ne pas supposer que les critères de classification de défense et de long feu sont déjà identiques. Les dons de rechargement, spécialités et scatter ne sont pas complètement automatisés ; les opérations interclients ne sont pas atomiques.
+
+## Développement
+
+Node.js 22, npm et Git ; aucune dépendance npm ni transpilation. À la racine : `npm test`. Le packaging CI archive module.json à la racine, README, CHANGELOG, scripts et langues, puis publie une prerelease lors d'un push main du manifeste versionné. Lire [AGENTS](AGENTS.md) avant de travailler ; [DEVELOPMENT](docs/DEVELOPMENT.md) contient la procédure exacte.
+
+- [Index de la documentation](docs/INDEX.md) : navigation, mémoire et passation.
+- [État actuel](docs/STATUS.md) et [passation](docs/HANDOVER.md) : reprendre sans conversation antérieure.
+- [Architecture](docs/ARCHITECTURE.md), [exigences](docs/REQUIREMENTS.md), [décisions](docs/DECISIONS.md), [problèmes connus](docs/KNOWN_ISSUES.md), [tests](docs/TESTING.md).
+- [Défense firearm](docs/FIREARM-DEFENSE.md), [overrides ActionUse](docs/ACTIONUSE-DEFENSE-OVERRIDES.md), [consommation externe](docs/EXTERNAL-AMMO-API.md).
+- [Historique des versions](CHANGELOG.md).
+
+---
+
+## Archive historique des notes originales
+
+Les sections **ci-dessous** sont conservées sans perte pour retracer le développement (principalement en anglais). Elles décrivent plusieurs versions successives et contiennent des affirmations devenues obsolètes : preview sans ZIP, pas de création automatique ou de long feu, absence ancienne de provider PF1AE, etc. Ne pas les lire comme l'état actuel ; l'introduction ci-dessus, STATUS, CHANGELOG et le code versionné font foi pour la version concernée. Les contradictions et limites sont listées dans [AUDIT](docs/AUDIT.md).
+
 La configuration manuelle du chargement permet de saisir la capacité même si le nom ou la description de l'arme ne permettent pas de la déduire. Le type de munition natif doit être renseigné ; une action de tir compatible et les munitions nécessaires restent indispensables pour utiliser l'arme normalement. Depuis 0.5.3, `system.ammo.capacity` est lu s'il est disponible et valide.
 
 Development extraction of the **tested PF1 Automation Engine v1.24.5 reload core** for Foundry VTT 13.351 / Pathfinder 1e 11.11.
